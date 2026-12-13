@@ -1,6 +1,7 @@
 from collections import deque
 
 type Matrix = list[list[int]]
+type SyndromeTable = dict[tuple[int, ...], list[int]]
 
 def build_parity_check_matrix(generator: Matrix) -> Matrix:
     k = len(generator)
@@ -64,12 +65,12 @@ def compute_syndrome(word: list[int], parity_check: Matrix) -> tuple[int, ...]:
 
     return tuple(syndrome)
 
-def build_syndrome_table(parity_check: Matrix) -> dict[tuple[int, ...], list[int]]:
+def build_syndrome_table(parity_check: Matrix) -> SyndromeTable:
     r = len(parity_check)
     n = len(parity_check[0])
     size = 1 << r
 
-    vec_by_syndrome: dict[tuple[int, ...], list[int]] = {tuple(0 for _ in range(r)): [0 for _ in range(n)]}
+    vec_by_syndrome: SyndromeTable = {tuple(0 for _ in range(r)): [0 for _ in range(n)]}
     dq: deque[tuple[int, ...]] = deque([tuple(0 for _ in range(r))])
 
     while len(vec_by_syndrome) < size:
@@ -91,3 +92,11 @@ def build_syndrome_table(parity_check: Matrix) -> dict[tuple[int, ...], list[int
                 dq.append(new_syndrome)
 
     return vec_by_syndrome
+
+def decode(word: list[int], parity_check: Matrix, syndrome_table: SyndromeTable) -> tuple[int, ...]:
+    word_len = len(word)
+    syndrome = compute_syndrome(word, parity_check)
+    correction_vec = syndrome_table[syndrome]
+    correct_word = [word[i] ^ correction_vec[i] for i in range(word_len)]
+    k = word_len - len(parity_check)
+    return tuple(correct_word[:k])
