@@ -2,6 +2,7 @@ from collections import deque
 from dataclasses import dataclass
 from fractions import Fraction
 from math import comb
+import random
 
 type Matrix = list[list[int]]
 type SyndromeTable = dict[tuple[int, ...], list[int]]
@@ -196,3 +197,22 @@ def gilbert_varshamov_lower_bound(n: int, r: int) -> int:
         d += 1
 
     return d + 1
+
+def generate_generator_matrix(n: int, k: int, seed: int) -> Matrix:
+    if not (1 <= k < n):
+        raise ValueError(f"n and k should be 1 <= k < n, got {n!r}, {k!r}")
+
+    rng = random.Random(seed)
+    matrix: Matrix = [[0 for _ in range(n)] for _ in range(k)]
+
+
+    # I_k
+    for i in range(k):
+        matrix[i][i] = 1
+
+    # G_0
+    for c in range(k, n):
+        for r in range(k):
+            matrix[r][c] = rng.choice([0, 1])
+
+    return matrix
