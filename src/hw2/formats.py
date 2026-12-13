@@ -6,45 +6,54 @@ from hw2.errors import InputError
 
 from hw2.linear_code import Matrix, SyndromeTable
 
+# Начало фрагмента ChatGPT: импорты для проверки описания кода.
+from hw2.linear_code import build_parity_check_matrix, compute_syndrome
+# Конец фрагмента ChatGPT.
+
+
+# Начало фрагмента ChatGPT: общий разбор битовых векторов и порождающей матрицы.
+def _parse_binary_vector(
+    text: object, *, length: int, label: str
+) -> list[int]:
+    if not isinstance(text, str):
+        raise InputError(f"{label} must be a string")
+    if len(text) != length:
+        raise InputError(f"{label} must have length {length}, got {len(text)}")
+    if any(bit not in "01" for bit in text):
+        raise InputError(f"{label} must contain only 0 and 1")
+    return [int(bit) for bit in text]
+
+
+def _parse_generator_rows(rows: object) -> Matrix:
+    if not isinstance(rows, list) or not rows:
+        raise InputError("generator must be a non-empty list of rows")
+    if not isinstance(rows[0], str):
+        raise InputError("generator row 1 must be a string")
+
+    k = len(rows)
+    n = len(rows[0])
+    if not (1 <= k < n):
+        raise InputError(f"expected 1 <= k < n, got k={k}, n={n}")
+
+    generator = [
+        _parse_binary_vector(row, length=n, label=f"generator row {i}")
+        for i, row in enumerate(rows, start=1)
+    ]
+    for i, row in enumerate(generator):
+        for j in range(k):
+            if row[j] != int(i == j):
+                raise InputError("generator must have I_k in its first k columns")
+
+    return generator
+
 
 def read_generator_matrix(path: Path) -> Matrix:
-    n = -1
-    matrix: Matrix = []
-    data = path.read_text(encoding="utf-8").splitlines()
-    k = len(data)
-
-    if k == 0:
-        raise ValueError(f"matrix cannot be empty")
-
-    for i, line in enumerate(data):
-        if n != -1 and len(line) != n:
-            raise ValueError(f"all rows should be the same length (row {i})")
-
-        if n == -1:
-            n = len(line)
-
-            if n == 0:
-                raise ValueError(f"matrix rows cannot be empty")
-
-        matrix.append([])
-
-        for bit in line:
-            if bit not in "01":
-                raise ValueError(f"invalid bit {bit!r} in row {i + 1}")
-
-            matrix[i].append(int(bit))
-
-    if not (1 <= k < n):
-        raise ValueError(f"n and k should be 1 <= k < n, got {n!r}, {k!r}")
-
-    for i in range(k):
-        for j in range(k):
-            if i == j and matrix[i][j] != 1:
-                raise ValueError(f"matrix[{i}][{j}] should be 1, got {matrix[i][j]}")
-            elif i != j and matrix[i][j] != 0:
-                raise ValueError(f"matrix[{i}][{j}] should be 0, got {matrix[i][j]}")
-
-    return matrix
+    rows = path.read_text(encoding="utf-8").splitlines()
+    try:
+        return _parse_generator_rows(rows)
+    except InputError as exc:
+        raise ValueError(str(exc)) from exc
+# Конец фрагмента ChatGPT.
 
 def parse_probability(text: str) -> Fraction:
     try:
@@ -63,7 +72,7 @@ def write_code_description(
     parity_check: Matrix,
     syndrome_table: SyndromeTable,
 ) -> None:
-    data = {}
+    data = dict()
 
     data["generator"] = []
 
@@ -84,3 +93,47 @@ def write_code_description(
 
     with path.open("w", encoding="utf-8") as file:
         json.dump(data, file, indent=4)
+
+# Начало фрагмента ChatGPT: чтение и проверка JSON-описания кода.
+def read_code_description(path: Path) -> tuple[Matrix, Matrix, SyndromeTable]:
+    try:
+        with path.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise InputError(f"invalid code description JSON: {exc}") from exc
+
+    required_fields = {"generator", "parity_check", "syndrome_table"}
+    if not isinstance(data, dict) or not required_fields.issubset(data):
+        raise InputError("expected generator, parity_check and syndrome_table")
+
+    generator = _parse_generator_rows(data["generator"])
+    n = len(generator[0])
+    r = n - len(generator)
+    if r > 16:
+        raise InputError(f"r must be at most 16, got {r}")
+
+    raw_parity_check = data["parity_check"]
+    if not isinstance(raw_parity_check, list) or len(raw_parity_check) != r:
+        raise InputError(f"parity_check must have {r} rows")
+    parity_check = [
+        _parse_binary_vector(row, length=n, label=f"parity_check row {i}")
+        for i, row in enumerate(raw_parity_check, start=1)
+    ]
+    if parity_check != build_parity_check_matrix(generator):
+        raise InputError("parity_check does not match generator")
+
+    raw_table = data["syndrome_table"]
+    expected_count = 1 << r
+    if not isinstance(raw_table, dict) or len(raw_table) != expected_count:
+        raise InputError(f"syndrome_table must have {expected_count} entries")
+
+    syndrome_table: SyndromeTable = {}
+    for key, value in raw_table.items():
+        syndrome = tuple(_parse_binary_vector(key, length=r, label=f"syndrome {key!r}"))
+        leader = _parse_binary_vector(value, length=n, label=f"leader for {key!r}")
+        if compute_syndrome(leader, parity_check) != syndrome:
+            raise InputError(f"leader for {key!r} has the wrong syndrome")
+        syndrome_table[syndrome] = leader
+
+    return generator, parity_check, syndrome_table
+# Конец фрагмента ChatGPT.
