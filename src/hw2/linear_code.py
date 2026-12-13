@@ -178,3 +178,21 @@ def hamming_upper_bound(n: int, r: int) -> int:
         t += 1
 
     return 2 * t
+
+def singleton_upper_bound(r: int) -> int:
+    return r + 1
+
+def gilbert_varshamov_lower_bound(n: int, r: int) -> int:
+    limit = 1 << r
+    s = 0
+    d = 0
+
+    while True:
+        s += comb(n - 1, d)
+
+        if s >= limit:
+            break
+
+        d += 1
+
+    return d + 1
