@@ -12,7 +12,7 @@ from hw2.linear_code import build_parity_check_matrix, compute_syndrome
 
 
 # Начало фрагмента ChatGPT: общий разбор битовых векторов и порождающей матрицы.
-def _parse_binary_vector(
+def parse_binary_vector(
     text: object, *, length: int, label: str
 ) -> list[int]:
     if not isinstance(text, str):
