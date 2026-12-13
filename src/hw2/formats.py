@@ -1,4 +1,7 @@
+from fractions import Fraction
 from pathlib import Path
+
+from hw2.errors import InputError
 
 from hw2.linear_code import Matrix
 
@@ -41,3 +44,14 @@ def read_generator_matrix(path: Path) -> Matrix:
                 raise ValueError(f"matrix[{i}][{j}] should be 0, got {matrix[i][j]}")
 
     return matrix
+
+def parse_probability(text: str) -> Fraction:
+    try:
+        f = Fraction(text)
+    except (ValueError, ZeroDivisionError) as exc:
+        raise InputError(f"failed to parse {text} as fraction") from exc
+
+    if not (0 < f < Fraction(1, 2)):
+        raise InputError(f"expected 0 < p < 1/2, got {f}")
+
+    return f
