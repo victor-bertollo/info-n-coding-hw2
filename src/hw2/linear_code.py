@@ -1,7 +1,16 @@
 from collections import deque
+from dataclasses import dataclass
+from fractions import Fraction
 
 type Matrix = list[list[int]]
 type SyndromeTable = dict[tuple[int, ...], list[int]]
+
+@dataclass(frozen=True)
+class DecodeResult:
+    syndrome: tuple[int, ...]
+    error: tuple[int, ...]
+    corrected_word: tuple[int, ...]
+    message: tuple[int, ...]
 
 def build_parity_check_matrix(generator: Matrix) -> Matrix:
     k = len(generator)
@@ -93,10 +102,28 @@ def build_syndrome_table(parity_check: Matrix) -> SyndromeTable:
 
     return vec_by_syndrome
 
-def decode(word: list[int], parity_check: Matrix, syndrome_table: SyndromeTable) -> tuple[int, ...]:
+def decode(word: list[int], parity_check: Matrix, syndrome_table: SyndromeTable) -> DecodeResult:
     word_len = len(word)
     syndrome = compute_syndrome(word, parity_check)
     correction_vec = syndrome_table[syndrome]
-    correct_word = [word[i] ^ correction_vec[i] for i in range(word_len)]
+    corrected_word = [word[i] ^ correction_vec[i] for i in range(word_len)]
     k = word_len - len(parity_check)
-    return tuple(correct_word[:k])
+    return DecodeResult(syndrome, tuple(correction_vec), tuple(corrected_word), tuple(corrected_word[:k]))
+
+def leader_weight_spectrum(syndrome_table: SyndromeTable, n: int) -> list[int]:
+    spectrum = [0 for _ in range(n + 1)]
+
+    for leader in syndrome_table.values():
+        spectrum[sum(leader)] += 1
+
+    return spectrum
+
+def decoding_error_probability(spectrum: list[int], p: Fraction) -> Fraction:
+    s = Fraction(0)
+    n = len(spectrum) - 1
+
+    for i in range(len(spectrum)):
+        s += spectrum[i] * (p ** i) * ((1 - p) ** (n - i))
+
+    return 1 - s
+
