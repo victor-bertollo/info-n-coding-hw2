@@ -1,6 +1,7 @@
 from collections import deque
 from dataclasses import dataclass
 from fractions import Fraction
+from math import comb
 
 type Matrix = list[list[int]]
 type SyndromeTable = dict[tuple[int, ...], list[int]]
@@ -162,3 +163,18 @@ def minimum_distance(parity_check: Matrix) -> int:
         min_weights = updated_weights
 
     return best
+
+def hamming_upper_bound(n: int, r: int) -> int:
+    limit = 1 << r
+    s = 0
+    t = 0
+
+    while True:
+        s += comb(n, t)
+
+        if s > limit:
+            break
+
+        t += 1
+
+    return 2 * t
