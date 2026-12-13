@@ -28,3 +28,21 @@ def build_parity_check_matrix(generator: Matrix) -> Matrix:
         h[i][k + i] = 1
 
     return h
+
+def encode(message: list[int], generator: Matrix) -> list[int]:
+    k = len(generator)
+    n = len(generator[0])
+
+    if len(message) != k:
+        raise ValueError(f"message has {len(message)} length, expected {k}")
+
+    word = [0 for _ in range(n)]
+
+    for i, bit in enumerate(message):
+        if not bit:
+            continue
+
+        for j in range(n):
+            word[j] ^= generator[i][j]
+
+    return word
