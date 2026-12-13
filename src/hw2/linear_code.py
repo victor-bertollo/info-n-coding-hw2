@@ -127,3 +127,38 @@ def decoding_error_probability(spectrum: list[int], p: Fraction) -> Fraction:
 
     return 1 - s
 
+def minimum_distance(parity_check: Matrix) -> int:
+    r = len(parity_check)
+    n = len(parity_check[0])
+    unreachable = n + 1
+    size = 1 << r
+    min_weights = bytearray([unreachable for _ in range(size)])
+    min_weights[0] = 0
+    best = unreachable
+
+    for bits in zip(*parity_check):
+        c = 0
+
+        for bit in bits:
+            c = (c << 1) | bit
+
+        prev_weight = min_weights[c]
+
+        if prev_weight != unreachable:
+            best = min(best, prev_weight + 1)
+
+        updated_weights = min_weights.copy()
+
+        for syndrome, weight in enumerate(updated_weights):
+            if weight == unreachable:
+                continue
+
+            next_syndrome = syndrome ^ c
+            updated_weights[next_syndrome] = min(
+                updated_weights[next_syndrome],
+                weight + 1
+            )
+
+        min_weights = updated_weights
+
+    return best
