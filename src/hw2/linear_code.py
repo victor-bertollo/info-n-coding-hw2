@@ -1,3 +1,5 @@
+from collections import deque
+
 type Matrix = list[list[int]]
 
 def build_parity_check_matrix(generator: Matrix) -> Matrix:
@@ -61,3 +63,31 @@ def compute_syndrome(word: list[int], parity_check: Matrix) -> tuple[int, ...]:
             syndrome[i] ^= word[j] * parity_check[i][j]
 
     return tuple(syndrome)
+
+def build_syndrome_table(parity_check: Matrix) -> dict[tuple[int, ...], list[int]]:
+    r = len(parity_check)
+    n = len(parity_check[0])
+    size = 1 << r
+
+    vec_by_syndrome: dict[tuple[int, ...], list[int]] = {tuple(0 for _ in range(r)): [0 for _ in range(n)]}
+    dq: deque[tuple[int, ...]] = deque([tuple(0 for _ in range(r))])
+
+    while len(vec_by_syndrome) < size:
+        syndrome = dq.popleft()
+        vec = vec_by_syndrome[syndrome]
+
+        for i in range(n):
+            new_vec = vec.copy()
+            new_vec[i] ^= 1
+            raw_new_syndrome = list(syndrome)
+
+            for j in range(r):
+                raw_new_syndrome[j] ^= parity_check[j][i]
+
+            new_syndrome = tuple(raw_new_syndrome)
+
+            if new_syndrome not in vec_by_syndrome:
+                vec_by_syndrome[new_syndrome] = new_vec
+                dq.append(new_syndrome)
+
+    return vec_by_syndrome
