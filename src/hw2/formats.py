@@ -1,9 +1,10 @@
+import json
 from fractions import Fraction
 from pathlib import Path
 
 from hw2.errors import InputError
 
-from hw2.linear_code import Matrix
+from hw2.linear_code import Matrix, SyndromeTable
 
 
 def read_generator_matrix(path: Path) -> Matrix:
@@ -55,3 +56,31 @@ def parse_probability(text: str) -> Fraction:
         raise InputError(f"expected 0 < p < 1/2, got {f}")
 
     return f
+
+def write_code_description(
+    path: Path,
+    generator: Matrix,
+    parity_check: Matrix,
+    syndrome_table: SyndromeTable,
+) -> None:
+    data = {}
+
+    data["generator"] = []
+
+    for generator_row in generator:
+        data["generator"].append("".join(str(val) for val in generator_row))
+
+    data["parity_check"] = []
+
+    for parity_check_row in parity_check:
+        data["parity_check"].append("".join(str(val) for val in parity_check_row))
+
+    data["syndrome_table"] = {}
+
+    for syndrome, vec in syndrome_table.items():
+        syndrome_str = "".join(str(val) for val in syndrome)
+        vec_str = "".join(str(val) for val in vec)
+        data["syndrome_table"][syndrome_str] = vec_str
+
+    with path.open("w", encoding="utf-8") as file:
+        json.dump(data, file, indent=4)
