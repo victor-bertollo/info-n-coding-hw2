@@ -46,3 +46,18 @@ def encode(message: list[int], generator: Matrix) -> list[int]:
             word[j] ^= generator[i][j]
 
     return word
+
+def compute_syndrome(word: list[int], parity_check: Matrix) -> tuple[int, ...]:
+    r = len(parity_check)
+    n = len(parity_check[0])
+
+    if len(word) != n:
+        raise ValueError("word and parity check should have same length")
+
+    syndrome = [0 for _ in range(r)]
+
+    for i in range(r):
+        for j in range(n):
+            syndrome[i] ^= word[j] * parity_check[i][j]
+
+    return tuple(syndrome)
