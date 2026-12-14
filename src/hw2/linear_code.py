@@ -230,3 +230,17 @@ def evaluate_rate_candidates(n: int, p: Fraction, seed: int) -> list[tuple[int, 
         candidates.append((k, error))
 
     return candidates
+
+def prange_bound(n: int, r: int, w: int) -> tuple[int, Fraction, int, Fraction]:
+    if not (1 <= r < n):
+        raise ValueError(f"n and r should be 1 <= r < n, got {n!r}, {r!r}")
+
+    if not (0 <= w <= r):
+        raise ValueError(f"w and r should be 0 <= w <= r, got {w!r}, {r!r}")
+
+    size = 1 << r
+    a = Fraction(comb(n, w), comb(r, w))
+    volume = n * size
+    cond_a = a * r ** 2 * n
+
+    return size, a, volume, cond_a

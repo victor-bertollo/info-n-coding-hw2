@@ -7,7 +7,7 @@ from time import perf_counter
 from hw2.channel import sample_error_vector, bsc_capacity
 from hw2.errors import InputError
 from hw2.formats import parse_probability, read_generator_matrix, parse_binary_vector, read_code_description
-from hw2.linear_code import generate_generator_matrix, encode, evaluate_rate_candidates
+from hw2.linear_code import generate_generator_matrix, encode, evaluate_rate_candidates, prange_bound
 # Конец фрагмента ChatGPT.
 
 from fractions import Fraction
@@ -154,16 +154,22 @@ def run_simulation(code_path: Path, p: Fraction, seed: int, trials: int) -> None
     print(f"Absolute deviation: {deviation} (approx. {float(deviation):.12g})")
 
 
-# Начало фрагмента ChatGPT: аргументы и запуск режимов 1–4 и симуляции.
+# Начало фрагмента ChatGPT: аргументы и запуск режимов 1–4, симуляции и оценки Пранжа.
 def main() -> None:
     parser = argparse.ArgumentParser(prog="hw2")
     parser.add_argument(
         "--variant", action="version", version="3", help="print the variant number and exit"
     )
-    simulation = parser.add_argument_group("simulation options")
-    simulation.add_argument(
+    standalone = parser.add_mutually_exclusive_group()
+    standalone.add_argument(
         "--simulate", type=int, metavar="T", help="simulate T message transmissions"
     )
+    standalone.add_argument(
+        "--prange-bound", type=int, nargs=3, metavar=("N", "R", "W"),
+        help="calculate the Prange iteration lower bound and table size",
+    )
+
+    simulation = parser.add_argument_group("simulation options")
     simulation.add_argument(
         "--code", dest="simulation_code", type=Path, help="JSON code description for --simulate"
     )
@@ -224,12 +230,13 @@ def main() -> None:
 
     args = parser.parse_args()
     simulation_inputs = (args.simulation_code, args.simulation_p, args.simulation_seed)
-    if args.command is not None and (
-        args.simulate is not None or any(value is not None for value in simulation_inputs)
-    ):
-        parser.error("simulation options cannot be combined with a command")
-    if args.command is None and args.simulate is None:
-        parser.error("choose a command or --simulate T")
+    standalone_selected = args.simulate is not None or args.prange_bound is not None
+    if args.command is not None and standalone_selected:
+        parser.error("--simulate and --prange-bound cannot be combined with a command")
+    if args.simulate is None and any(value is not None for value in simulation_inputs):
+        parser.error("--code, --p and --seed at top level require --simulate")
+    if args.command is None and not standalone_selected:
+        parser.error("choose a command, --simulate T or --prange-bound N R W")
 
     command_parser = {
         None: parser,
@@ -246,6 +253,12 @@ def main() -> None:
                 parser.error("--simulate requires --code, --p and --seed")
             p = parse_probability(args.simulation_p)
             run_simulation(args.simulation_code, p, args.simulation_seed, args.simulate)
+        elif args.prange_bound is not None:
+            row_count, bound, leader_bits, work_indicator = prange_bound(*args.prange_bound)
+            print(f"Syndrome table rows: {row_count}")
+            print(f"Prange iteration lower bound A: {bound.numerator}/{bound.denominator}")
+            print(f"Leader storage: {leader_bits} bits")
+            print(f"Conditional work indicator A * r^2 * n: {work_indicator}")
         elif args.command == "decode":
             run_decode(args.code, args.received)
         elif args.command == "transmit":
