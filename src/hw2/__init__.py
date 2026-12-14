@@ -4,10 +4,10 @@ import sys
 from random import Random
 from time import perf_counter
 
-from hw2.channel import sample_error_vector
+from hw2.channel import sample_error_vector, bsc_capacity
 from hw2.errors import InputError
 from hw2.formats import parse_probability, read_generator_matrix, parse_binary_vector, read_code_description
-from hw2.linear_code import generate_generator_matrix, encode
+from hw2.linear_code import generate_generator_matrix, encode, evaluate_rate_candidates
 # Конец фрагмента ChatGPT.
 
 from fractions import Fraction
@@ -95,7 +95,35 @@ def run_decode(code_path: Path, received: str) -> None:
     print(f"Corrected word: {decode_result.corrected_word}")
     print(f"Message: {decode_result.message}")
 
-# Начало фрагмента ChatGPT: аргументы и запуск режимов 1–3.
+# mode 4
+def run_rate_search(n: int, p: Fraction, eps: Fraction, seed: int) -> None:
+    candidates = evaluate_rate_candidates(n, p, seed)
+    best_k = 0
+    best_prob = 0
+    capacity = bsc_capacity(p)
+
+    for k, error in candidates:
+        if error <= eps and k > best_k:
+            best_k = k
+            best_prob = error
+
+        decimal_probability = f"{float(error):.12g}"
+        print(f"Candidate {k}, decode error probability: {error} (approx. {decimal_probability})")
+
+    if best_k == 0:
+        print(f"No generated code satisfies P_error <= {eps}")
+        return
+
+    rate = best_k / n
+    relation = "<=" if rate <= capacity else ">"
+
+    print(f"Selected k: {best_k}")
+    print(f"Decoding error probability: {best_prob}")
+    print(f"Rate: {best_k}/{n} = {rate:.6g}")
+    print(f"Rate vs. channel capacity: {rate:.6g} {relation} {capacity:.6g}")
+
+
+# Начало фрагмента ChatGPT: аргументы и запуск режимов 1–4.
 def main() -> None:
     parser = argparse.ArgumentParser(prog="hw2")
     parser.add_argument(
@@ -139,11 +167,22 @@ def main() -> None:
         "--received", required=True, help="received word as a bit string"
     )
 
+    rate_parser = commands.add_parser("rate-search", help="find a code meeting an error threshold")
+    rate_parser.add_argument("--n", type=int, required=True, help="codeword length")
+    rate_parser.add_argument(
+        "--p", required=True, help="channel error probability as a fraction or decimal"
+    )
+    rate_parser.add_argument(
+        "--eps", required=True, help="maximum decoding error probability as a fraction or decimal"
+    )
+    rate_parser.add_argument("--seed", type=int, required=True, help="seed reused for each candidate")
+
     args = parser.parse_args()
     command_parser = {
         "build": build_parser,
         "transmit": transmit_parser,
         "decode": decode_parser,
+        "rate-search": rate_parser,
     }[args.command]
 
     start = perf_counter()
@@ -158,6 +197,17 @@ def main() -> None:
 
             p = parse_probability(args.p) if args.p is not None else None
             run_transmit(args.code, args.message, error=args.error, p=p, seed=args.seed)
+        elif args.command == "rate-search":
+            if args.n < 2:
+                raise InputError(f"expected n >= 2, got {args.n}")
+            p = parse_probability(args.p)
+            try:
+                eps = Fraction(args.eps)
+            except (ValueError, ZeroDivisionError) as exc:
+                raise InputError(f"invalid --eps: {args.eps!r}") from exc
+            if not (0 < eps < 1):
+                raise InputError(f"expected 0 < eps < 1, got {eps}")
+            run_rate_search(args.n, p, eps, args.seed)
         else:
             if args.generator is not None:
                 if args.k is not None or args.seed is not None:
