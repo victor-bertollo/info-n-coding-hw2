@@ -216,3 +216,16 @@ def generate_generator_matrix(n: int, k: int, seed: int) -> Matrix:
             matrix[r][c] = rng.choice([0, 1])
 
     return matrix
+
+def evaluate_rate_candidates(n: int, p: Fraction, seed: int) -> list[tuple[int, Fraction]]:
+    candidates: list[tuple[int, Fraction]] = []
+
+    for k in range(n - 1, max(1, n - 16) + 1):
+        generator = generate_generator_matrix(n, k, seed)
+        parity_check = build_parity_check_matrix(generator)
+        syndrome_table = build_syndrome_table(parity_check)
+        spectrum = leader_weight_spectrum(syndrome_table, n)
+        error = decoding_error_probability(spectrum, p)
+        candidates.append((k, error))
+
+    return candidates
