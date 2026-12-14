@@ -122,14 +122,59 @@ def run_rate_search(n: int, p: Fraction, eps: Fraction, seed: int) -> None:
     print(f"Rate: {best_k}/{n} = {rate:.6g}")
     print(f"Rate vs. channel capacity: {rate:.6g} {relation} {capacity:.6g}")
 
+def run_simulation(code_path: Path, p: Fraction, seed: int, trials: int) -> None:
+    if trials < 1:
+        raise InputError("expected at least one trial")
 
-# Начало фрагмента ChatGPT: аргументы и запуск режимов 1–4.
+    generator, parity_check, syndrome_table = read_code_description(code_path)
+    k = len(generator)
+    n = len(generator[0])
+    rng = Random(seed)
+    failures = 0
+
+    for _ in range(trials):
+        message = [rng.randrange(2) for _ in range(k)]
+        code = encode(message, generator)
+        error_vec = sample_error_vector(n, p, rng)
+        received = [code[i] ^ error_vec[i] for i in range(n)]
+        decode_result = decode(received, parity_check, syndrome_table)
+
+        if decode_result.message != tuple(message):
+            failures += 1
+
+    observed = Fraction(failures, trials)
+    spectrum = leader_weight_spectrum(syndrome_table, n)
+    exact = decoding_error_probability(spectrum, p)
+    deviation = abs(observed - exact)
+
+    print(f"Trials: {trials}, seed: {seed}")
+    print(f"Decoding errors: {failures}")
+    print(f"Observed error rate: {observed} (approx. {float(observed):.12g})")
+    print(f"Exact error probability: {exact} (approx. {float(exact):.12g})")
+    print(f"Absolute deviation: {deviation} (approx. {float(deviation):.12g})")
+
+
+# Начало фрагмента ChatGPT: аргументы и запуск режимов 1–4 и симуляции.
 def main() -> None:
     parser = argparse.ArgumentParser(prog="hw2")
     parser.add_argument(
         "--variant", action="version", version="3", help="print the variant number and exit"
     )
-    commands = parser.add_subparsers(dest="command", required=True)
+    simulation = parser.add_argument_group("simulation options")
+    simulation.add_argument(
+        "--simulate", type=int, metavar="T", help="simulate T message transmissions"
+    )
+    simulation.add_argument(
+        "--code", dest="simulation_code", type=Path, help="JSON code description for --simulate"
+    )
+    simulation.add_argument(
+        "--p", dest="simulation_p", help="channel error probability for --simulate"
+    )
+    simulation.add_argument(
+        "--seed", dest="simulation_seed", type=int, help="random seed for --simulate"
+    )
+
+    commands = parser.add_subparsers(dest="command")
     build_parser = commands.add_parser("build", help="build a binary linear code")
 
     source = build_parser.add_mutually_exclusive_group(required=True)
@@ -178,7 +223,16 @@ def main() -> None:
     rate_parser.add_argument("--seed", type=int, required=True, help="seed reused for each candidate")
 
     args = parser.parse_args()
+    simulation_inputs = (args.simulation_code, args.simulation_p, args.simulation_seed)
+    if args.command is not None and (
+        args.simulate is not None or any(value is not None for value in simulation_inputs)
+    ):
+        parser.error("simulation options cannot be combined with a command")
+    if args.command is None and args.simulate is None:
+        parser.error("choose a command or --simulate T")
+
     command_parser = {
+        None: parser,
         "build": build_parser,
         "transmit": transmit_parser,
         "decode": decode_parser,
@@ -187,7 +241,12 @@ def main() -> None:
 
     start = perf_counter()
     try:
-        if args.command == "decode":
+        if args.simulate is not None:
+            if any(value is None for value in simulation_inputs):
+                parser.error("--simulate requires --code, --p and --seed")
+            p = parse_probability(args.simulation_p)
+            run_simulation(args.simulation_code, p, args.simulation_seed, args.simulate)
+        elif args.command == "decode":
             run_decode(args.code, args.received)
         elif args.command == "transmit":
             if args.p is not None and args.seed is None:
