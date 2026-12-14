@@ -1,11 +1,13 @@
 # Начало фрагмента ChatGPT: импорты для CLI.
 import argparse
 import sys
+from random import Random
 from time import perf_counter
 
+from hw2.channel import sample_error_vector
 from hw2.errors import InputError
 from hw2.formats import parse_probability, read_generator_matrix, parse_binary_vector, read_code_description
-from hw2.linear_code import generate_generator_matrix
+from hw2.linear_code import generate_generator_matrix, encode
 # Конец фрагмента ChatGPT.
 
 from fractions import Fraction
@@ -17,6 +19,7 @@ from hw2.linear_code import Matrix, build_parity_check_matrix, build_syndrome_ta
     gilbert_varshamov_lower_bound, decode
 
 
+# mode 1
 def run_build(generator: Matrix, p: Fraction, output: Path) -> None:
     k = len(generator)
     n = len(generator[0])
@@ -52,6 +55,36 @@ def run_build(generator: Matrix, p: Fraction, output: Path) -> None:
     print(f"Singleton upper bound: {singleton}")
     print(f"Gilbert-Varshamov lower bound: {gilbert_varshamov}")
 
+# mode 2
+def run_transmit(
+    code_path: Path,
+    message: str,
+    *,
+    error: str | None = None,
+    p: Fraction | None = None,
+    seed: int | None = None,
+) -> None:
+    generator, _, _ = read_code_description(code_path)
+    k = len(generator)
+    n = len(generator[0])
+    word = parse_binary_vector(message, length=k, label="message")
+
+    if error is not None:
+        error_vec = parse_binary_vector(error, length=n, label="error")
+    elif p is not None and seed is not None:
+        rng = Random(seed)
+        error_vec = sample_error_vector(n, p, rng)
+    else:
+        error_vec = [0] * n
+
+    code = encode(word, generator)
+    received = [code[i] ^ error_vec[i] for i in range(n)]
+
+    print(f"Code: {code}")
+    print(f"Error: {error_vec}")
+    print(f"Received word: {received}")
+
+# mode 3
 def run_decode(code_path: Path, received: str) -> None:
     generator, parity_check, syndrome_table = read_code_description(code_path)
     word = parse_binary_vector(received, length=len(generator[0]), label="received")
@@ -62,7 +95,7 @@ def run_decode(code_path: Path, received: str) -> None:
     print(f"Corrected word: {decode_result.corrected_word}")
     print(f"Message: {decode_result.message}")
 
-# Начало фрагмента ChatGPT: аргументы и запуск режимов 1 и 3.
+# Начало фрагмента ChatGPT: аргументы и запуск режимов 1–3.
 def main() -> None:
     parser = argparse.ArgumentParser(prog="hw2")
     parser.add_argument(
@@ -85,6 +118,19 @@ def main() -> None:
         "--output", type=Path, required=True, help="path for the JSON code description"
     )
 
+    transmit_parser = commands.add_parser("transmit", help="encode and transmit a message")
+    transmit_parser.add_argument(
+        "--code", type=Path, required=True, help="path to the JSON code description"
+    )
+    transmit_parser.add_argument(
+        "--message", required=True, help="message as a bit string"
+    )
+    error_source = transmit_parser.add_mutually_exclusive_group(required=True)
+    error_source.add_argument("--error", help="explicit error vector as a bit string")
+    error_source.add_argument("--p", help="channel error probability as a fraction or decimal")
+    error_source.add_argument("--no-error", action="store_true", help="transmit without errors")
+    transmit_parser.add_argument("--seed", type=int, help="required with --p")
+
     decode_parser = commands.add_parser("decode", help="decode a received word")
     decode_parser.add_argument(
         "--code", type=Path, required=True, help="path to the JSON code description"
@@ -94,12 +140,24 @@ def main() -> None:
     )
 
     args = parser.parse_args()
-    command_parser = decode_parser if args.command == "decode" else build_parser
+    command_parser = {
+        "build": build_parser,
+        "transmit": transmit_parser,
+        "decode": decode_parser,
+    }[args.command]
 
     start = perf_counter()
     try:
         if args.command == "decode":
             run_decode(args.code, args.received)
+        elif args.command == "transmit":
+            if args.p is not None and args.seed is None:
+                transmit_parser.error("--p requires --seed")
+            if args.p is None and args.seed is not None:
+                transmit_parser.error("--seed can only be used with --p")
+
+            p = parse_probability(args.p) if args.p is not None else None
+            run_transmit(args.code, args.message, error=args.error, p=p, seed=args.seed)
         else:
             if args.generator is not None:
                 if args.k is not None or args.seed is not None:

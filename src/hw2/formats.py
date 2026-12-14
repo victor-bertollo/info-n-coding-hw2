@@ -36,7 +36,7 @@ def _parse_generator_rows(rows: object) -> Matrix:
         raise InputError(f"expected 1 <= k < n, got k={k}, n={n}")
 
     generator = [
-        _parse_binary_vector(row, length=n, label=f"generator row {i}")
+        parse_binary_vector(row, length=n, label=f"generator row {i}")
         for i, row in enumerate(rows, start=1)
     ]
     for i, row in enumerate(generator):
@@ -116,7 +116,7 @@ def read_code_description(path: Path) -> tuple[Matrix, Matrix, SyndromeTable]:
     if not isinstance(raw_parity_check, list) or len(raw_parity_check) != r:
         raise InputError(f"parity_check must have {r} rows")
     parity_check = [
-        _parse_binary_vector(row, length=n, label=f"parity_check row {i}")
+        parse_binary_vector(row, length=n, label=f"parity_check row {i}")
         for i, row in enumerate(raw_parity_check, start=1)
     ]
     if parity_check != build_parity_check_matrix(generator):
@@ -129,8 +129,8 @@ def read_code_description(path: Path) -> tuple[Matrix, Matrix, SyndromeTable]:
 
     syndrome_table: SyndromeTable = {}
     for key, value in raw_table.items():
-        syndrome = tuple(_parse_binary_vector(key, length=r, label=f"syndrome {key!r}"))
-        leader = _parse_binary_vector(value, length=n, label=f"leader for {key!r}")
+        syndrome = tuple(parse_binary_vector(key, length=r, label=f"syndrome {key!r}"))
+        leader = parse_binary_vector(value, length=n, label=f"leader for {key!r}")
         if compute_syndrome(leader, parity_check) != syndrome:
             raise InputError(f"leader for {key!r} has the wrong syndrome")
         syndrome_table[syndrome] = leader
