@@ -154,13 +154,33 @@ def run_simulation(code_path: Path, p: Fraction, seed: int, trials: int) -> None
     print(f"Absolute deviation: {deviation} (approx. {float(deviation):.12g})")
 
 
-# Начало фрагмента ChatGPT: аргументы и запуск режимов 1–4, симуляции и оценки Пранжа.
+# Начало фрагмента ChatGPT: параметры варианта, аргументы и запуск режимов.
+STUDENT_NUMBER = 3
+
+
+def print_variant(s: int) -> None:
+    r = 10 + s % 7
+    n = 2 * r + 1 + s % 5
+    k = n - r
+    m = 5 + s % 4
+    length = (1 << m) - 1
+    probabilities = (Fraction(1, 100), Fraction(1, 50), Fraction(1, 30), Fraction(1, 20))
+    p = probabilities[3 - s % 4]
+    t = 2 + s % 3
+    eps = Fraction(1, 10 ** t)
+
+    print(f"variant: s = {s}")
+    print(f"n = {n}, k = {k}, r = {r}, p = {p}, eps = {eps}")
+    print(f"m = {m}, N = {length}, t = {t}, delta = {2 * t + 1}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="hw2")
-    parser.add_argument(
-        "--variant", action="version", version="3", help="print the variant number and exit"
-    )
     standalone = parser.add_mutually_exclusive_group()
+    standalone.add_argument(
+        "--variant", nargs="?", const=STUDENT_NUMBER, type=int, metavar="S",
+        help=f"print variant parameters (default S = {STUDENT_NUMBER}) and exit",
+    )
     standalone.add_argument(
         "--simulate", type=int, metavar="T", help="simulate T message transmissions"
     )
@@ -230,13 +250,18 @@ def main() -> None:
 
     args = parser.parse_args()
     simulation_inputs = (args.simulation_code, args.simulation_p, args.simulation_seed)
-    standalone_selected = args.simulate is not None or args.prange_bound is not None
+    standalone_selected = any(
+        value is not None for value in (args.variant, args.simulate, args.prange_bound)
+    )
     if args.command is not None and standalone_selected:
-        parser.error("--simulate and --prange-bound cannot be combined with a command")
+        parser.error("--variant, --simulate and --prange-bound cannot be combined with a command")
     if args.simulate is None and any(value is not None for value in simulation_inputs):
         parser.error("--code, --p and --seed at top level require --simulate")
     if args.command is None and not standalone_selected:
-        parser.error("choose a command, --simulate T or --prange-bound N R W")
+        parser.error("choose a command, --variant [S], --simulate T or --prange-bound N R W")
+    if args.variant is not None:
+        print_variant(args.variant)
+        return
 
     command_parser = {
         None: parser,

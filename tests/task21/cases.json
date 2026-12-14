@@ -1,0 +1,175 @@
+[
+  {
+    "id": "variant", "title": "Параметры своего варианта",
+    "args": ["--variant"],
+    "stdout": ["variant: s = 3", "n = 30, k = 17, r = 13, p = 1/100, eps = 1/100", "m = 8, N = 255, t = 2, delta = 5"]
+  },
+  {
+    "id": "variant-other", "title": "Параметры варианта 4",
+    "args": ["--variant", "4"],
+    "stdout": ["variant: s = 4", "n = 33, k = 19, r = 14, p = 1/20, eps = 1/1000", "m = 5, N = 31, t = 3, delta = 7"]
+  },
+  {
+    "id": "variant-invalid", "title": "Номер варианта не является целым числом",
+    "args": ["--variant", "abc"],
+    "exit": 2, "stderr": ["argument --variant", "invalid int value"]
+  },
+  {
+    "id": "build-example", "title": "Режим 1. Матрица из файла",
+    "args": ["build", "--generator", "inputs/example.g.txt", "--p", "1/10", "--output", "example.json"],
+    "stdout": ["Minimum distance: 3", "Guaranteed errors fix: 1", "Spectrum: [1, 5, 2, 0, 0, 0]", "8 (spectrum) == 8 (expected)", "Decode error probability: 209/3125 (approx. 0.06688)", "Hamming upper bound: 4", "Singleton upper bound: 4", "Gilbert-Varshamov lower bound: 3"]
+  },
+  {
+    "id": "build-variant", "title": "Режим 1. Собственный вариант",
+    "args": ["build", "--n", "30", "--k", "17", "--p", "1/100", "--seed", "3", "--output", "variant.json"],
+    "stdout": ["8192 (spectrum) == 8192 (expected)", "Hamming upper bound: 8", "Singleton upper bound: 14", "Gilbert-Varshamov lower bound: 5"],
+    "max_seconds": 30
+  },
+  {
+    "id": "build-repeat", "title": "Режим 1. Повтор с тем же seed",
+    "args": ["build", "--n", "30", "--k", "17", "--p", "0.01", "--seed", "3", "--output", "variant-repeat.json"],
+    "same_stdout_as": "build-variant",
+    "same_files": ["variant.json", "variant-repeat.json"]
+  },
+  {
+    "id": "build-degenerate", "title": "Режим 1. Вырожденный код с d = 1",
+    "args": ["build", "--generator", "inputs/degenerate.g.txt", "--p", "1/10", "--output", "degenerate.json"],
+    "stdout": ["Minimum distance: 1", "Guaranteed errors fix: 0", "Spectrum: [1, 1, 0]", "Decode error probability: 1/10 (approx. 0.1)"]
+  },
+  {
+    "id": "build-limit", "title": "Режим 1. Матрица из файла при n = 63 и r = 16",
+    "args": ["build", "--generator", "inputs/limit.g.txt", "--p", "1/100", "--output", "limit.json"],
+    "stdout": ["Minimum distance: 1", "65536 (spectrum) == 65536 (expected)"],
+    "max_seconds": 30
+  },
+  {
+    "id": "build-invalid-matrix", "title": "Режим 1. Неверная ширина строки",
+    "args": ["build", "--generator", "inputs/ragged.g.txt", "--p", "1/10", "--output", "invalid.json"],
+    "exit": 2, "stderr": ["generator row 2", "length 5"]
+  },
+  {
+    "id": "build-invalid-r", "title": "Режим 1. Превышение ограничения r",
+    "args": ["build", "--n", "18", "--k", "1", "--p", "1/100", "--seed", "3", "--output", "invalid.json"],
+    "exit": 2, "stderr": ["r must be less than or equal to 16, got 17"]
+  },
+  {
+    "id": "transmit-explicit", "title": "Режим 2. Заданная ошибка",
+    "args": ["transmit", "--code", "example.json", "--message", "@message.txt", "--error", "@error.txt"],
+    "stdout": ["Code: [1, 1, 1, 0, 1]", "Error: [0, 0, 0, 1, 0]", "Received word: [1, 1, 1, 1, 1]"]
+  },
+  {
+    "id": "transmit-random", "title": "Режим 2. Случайная ошибка с seed = 0",
+    "args": ["transmit", "--code", "example.json", "--message", "@message.txt", "--p", "2/7", "--seed", "0"],
+    "stdout": ["Code: [1, 1, 1, 0, 1]", "Error: [0, 0, 0, 0, 1]", "Received word: [1, 1, 1, 0, 0]"]
+  },
+  {
+    "id": "transmit-clean", "title": "Режим 2. Передача без ошибки",
+    "args": ["transmit", "--code", "example.json", "--message", "@message.txt", "--no-error"],
+    "stdout": ["Code: [1, 1, 1, 0, 1]", "Error: [0, 0, 0, 0, 0]", "Received word: [1, 1, 1, 0, 1]"]
+  },
+  {
+    "id": "transmit-invalid-length", "title": "Режим 2. Короткий вектор ошибки",
+    "args": ["transmit", "--code", "example.json", "--message", "@message.txt", "--error", "@short.txt"],
+    "exit": 2, "stderr": ["error must have length 5, got 4"]
+  },
+  {
+    "id": "decode-error", "title": "Режим 3. Исправление одной ошибки",
+    "args": ["decode", "--code", "example.json", "--received", "@received.txt"],
+    "stdout": ["Syndrome: (0, 1, 0)", "Error: (0, 0, 0, 1, 0)", "Corrected word: (1, 1, 1, 0, 1)", "Message: (1, 1)"]
+  },
+  {
+    "id": "decode-clean", "title": "Режим 3. Нулевой синдром",
+    "args": ["decode", "--code", "example.json", "--received", "@clean.txt"],
+    "stdout": ["Syndrome: (0, 0, 0)", "Error: (0, 0, 0, 0, 0)", "Corrected word: (1, 1, 1, 0, 1)", "Message: (1, 1)"]
+  },
+  {
+    "id": "decode-invalid-length", "title": "Режим 3. Короткое принятое слово",
+    "args": ["decode", "--code", "example.json", "--received", "@short.txt"],
+    "exit": 2, "stderr": ["received must have length 5, got 4"]
+  },
+  {
+    "id": "decode-invalid-json", "title": "Режим 3. Неполное описание кода",
+    "args": ["decode", "--code", "inputs/broken.json", "--received", "@received.txt"],
+    "exit": 2, "stderr": ["expected generator, parity_check and syndrome_table"]
+  },
+  {
+    "id": "rate-variant-001", "title": "Режим 4. Собственный вариант, eps = 1/100",
+    "args": ["rate-search", "--n", "30", "--p", "1/100", "--eps", "1/100", "--seed", "3"],
+    "stdout": ["Selected k: 20", "Rate: 20/30 = 0.666667"],
+    "candidate_range": [29, 14], "max_seconds": 120
+  },
+  {
+    "id": "rate-variant-01", "title": "Режим 4. Собственный вариант, eps = 1/10",
+    "args": ["rate-search", "--n", "30", "--p", "1/100", "--eps", "1/10", "--seed", "3"],
+    "stdout": ["Selected k: 24", "Rate: 24/30 = 0.8"],
+    "candidate_range": [29, 14], "max_seconds": 120
+  },
+  {
+    "id": "rate-limit", "title": "Режим 4. Предельная длина n = 63",
+    "args": ["rate-search", "--n", "63", "--p", "1/100", "--eps", "1/100", "--seed", "3"],
+    "stdout": ["No generated code satisfies P_error <= 1/100"],
+    "candidate_range": [62, 47], "max_seconds": 120
+  },
+  {
+    "id": "rate-equality", "title": "Режим 4. Равенство порогу при скорости выше пропускной способности",
+    "args": ["rate-search", "--n", "2", "--p", "1/4", "--eps", "1/4", "--seed", "0"],
+    "stdout": ["Selected k: 1", "Rate vs. channel capacity: 0.5 > 0.188722"],
+    "candidate_range": [1, 1]
+  },
+  {
+    "id": "rate-no-match", "title": "Режим 4. Подходящий код отсутствует",
+    "args": ["rate-search", "--n", "2", "--p", "1/10", "--eps", "1/100", "--seed", "0"],
+    "stdout": ["No generated code satisfies P_error <= 1/100"],
+    "candidate_range": [1, 1]
+  },
+  {
+    "id": "rate-invalid-eps", "title": "Режим 4. Порог вне диапазона",
+    "args": ["rate-search", "--n", "2", "--p", "1/10", "--eps", "1", "--seed", "0"],
+    "exit": 2, "stderr": ["expected 0 < eps < 1, got 1"]
+  },
+  {
+    "id": "simulate-1000", "title": "Симуляция. T = 1000",
+    "args": ["--simulate", "1000", "--code", "variant.json", "--p", "1/100", "--seed", "3"],
+    "stdout": ["Trials: 1000, seed: 3", "Decoding errors: 4", "Observed error rate: 1/250 ", "Absolute deviation:"]
+  },
+  {
+    "id": "simulate-10000", "title": "Симуляция. T = 10000",
+    "args": ["--simulate", "10000", "--code", "variant.json", "--p", "1/100", "--seed", "3"],
+    "stdout": ["Trials: 10000, seed: 3", "Decoding errors: 16", "Observed error rate: 1/625 ", "Absolute deviation:"]
+  },
+  {
+    "id": "simulate-100000", "title": "Симуляция. T = 100000",
+    "args": ["--simulate", "100000", "--code", "variant.json", "--p", "1/100", "--seed", "3"],
+    "stdout": ["Trials: 100000, seed: 3", "Decoding errors: 106", "Observed error rate: 53/50000 ", "Absolute deviation:"]
+  },
+  {
+    "id": "simulate-repeat", "title": "Симуляция. Повтор с тем же seed",
+    "args": ["--simulate", "1000", "--code", "variant.json", "--p", "0.01", "--seed", "3"],
+    "same_stdout_as": "simulate-1000"
+  },
+  {
+    "id": "simulate-invalid-trials", "title": "Симуляция. Нулевое число испытаний",
+    "args": ["--simulate", "0", "--code", "variant.json", "--p", "1/100", "--seed", "3"],
+    "exit": 2, "stderr": ["expected at least one trial"]
+  },
+  {
+    "id": "prange-fraction", "title": "Пранж. Дробное значение A",
+    "args": ["--prange-bound", "6", "4", "2"],
+    "stdout": ["Syndrome table rows: 16", "Prange iteration lower bound A: 5/2", "Leader storage: 96 bits", "Conditional work indicator A * r^2 * n: 240"]
+  },
+  {
+    "id": "prange-zero", "title": "Пранж. Нулевой вес",
+    "args": ["--prange-bound", "6", "3", "0"],
+    "stdout": ["Syndrome table rows: 8", "Prange iteration lower bound A: 1/1", "Leader storage: 48 bits", "Conditional work indicator A * r^2 * n: 54"]
+  },
+  {
+    "id": "prange-bch", "title": "Пранж. Параметры собственного кода БЧХ",
+    "args": ["--prange-bound", "255", "16", "2"],
+    "stdout": ["Syndrome table rows: 65536", "Prange iteration lower bound A: 2159/8", "Leader storage: 16711680 bits", "Conditional work indicator A * r^2 * n: 17617440"]
+  },
+  {
+    "id": "prange-invalid-r", "title": "Пранж. Недопустимое равенство r = n",
+    "args": ["--prange-bound", "6", "6", "2"],
+    "exit": 2, "stderr": ["1 <= r < n"]
+  }
+]
