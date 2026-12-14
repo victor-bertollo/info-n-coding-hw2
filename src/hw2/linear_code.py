@@ -219,8 +219,9 @@ def generate_generator_matrix(n: int, k: int, seed: int) -> Matrix:
 
 def evaluate_rate_candidates(n: int, p: Fraction, seed: int) -> list[tuple[int, Fraction]]:
     candidates: list[tuple[int, Fraction]] = []
+    min_k = max(1, n - 16)
 
-    for k in range(n - 1, max(1, n - 16) + 1):
+    for k in range(n - 1, min_k  - 1, -1):
         generator = generate_generator_matrix(n, k, seed)
         parity_check = build_parity_check_matrix(generator)
         syndrome_table = build_syndrome_table(parity_check)
